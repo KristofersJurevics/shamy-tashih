@@ -1,4 +1,5 @@
 import doctest
+import os
 import subprocess
 import sys
 
@@ -18,6 +19,13 @@ from shamy_tashih import (
     to_latin_keys,
 )
 
+
+ENV = dict(os.environ, PYTHONIOENCODING="utf-8")
+
+
+def _run(*args, **kwargs):
+    """Run the CLI with UTF-8 output whatever the platform's default encoding is."""
+    return subprocess.run(*args, env=ENV, **kwargs)
 
 def test_docstrings_still_run():
     results = doctest.testmod(shamy_tashih, verbose=False)
@@ -181,7 +189,7 @@ def test_fix_rejects_non_text():
 
 
 def test_cli_repairs_the_text_it_is_given():
-    out = subprocess.run(
+    out = _run(
         [sys.executable, "-m", "shamy_tashih", "\u0643\u062a\u0627\u0627\u0627\u0628"],
         capture_output=True,
         text=True,
@@ -191,14 +199,14 @@ def test_cli_repairs_the_text_it_is_given():
 
 
 def test_cli_decodes_layout_only_with_the_flag():
-    plain = subprocess.run(
+    plain = _run(
         [sys.executable, "-m", "shamy_tashih", "thilm rw]d"],
         capture_output=True,
         text=True,
         check=True,
     )
     assert plain.stdout.strip() == "thilm rw]d"
-    decoded = subprocess.run(
+    decoded = _run(
         [sys.executable, "-m", "shamy_tashih", "--layout", "thilm rw]d"],
         capture_output=True,
         text=True,
@@ -208,7 +216,7 @@ def test_cli_decodes_layout_only_with_the_flag():
 
 
 def test_cli_reads_standard_input():
-    out = subprocess.run(
+    out = _run(
         [sys.executable, "-m", "shamy_tashih"],
         input="\u0643\u062a\u0627\u0627\u0627\u0628\n",
         capture_output=True,

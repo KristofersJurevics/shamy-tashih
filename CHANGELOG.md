@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0
+
+- Widened the library from Arabic only to any pair of layouts: `convert`, `detect` and
+  `recover` work between every layout in the tables, in either direction.
+- Added layout tables for US, Spanish, French AZERTY, German QWERTZ, Turkish, Polish,
+  Arabic, Persian, Hebrew, Russian, Ukrainian, Greek, Thai, Devanagari and Korean
+  Dubeolsik, generated from the CLDR keyboard data.
+- Added Hangul jamo composition, so Korean comes out as syllables.
+- Added pinyin detection for Chinese typed with no input method, reported as a candidate
+  that needs an input method rather than guessed at.
+- Kept the Arabic cleanup as the Arabic module: `fix`, `fix_layout`, variants, spacing.
+
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/).

@@ -1,27 +1,56 @@
-"""shamy-tashih: repair common Arabic typing mistakes.
+"""shamy-tashih: recover text typed on the wrong keyboard layout, and clean Arabic typos.
 
-The library fixes the mistakes that come from typing, not from the language: text typed
-with the wrong keyboard layout, letters produced by a neighbouring keyboard layout, runs
-of repeated letters, and stray spaces. It is not a translator, it does not convert between
-languages, and it leaves Franco-Arabic (arabizi) exactly as written.
+The library does one job: work out what a line of text was meant to say when the keyboard
+layout was wrong, for any pair of layouts, in either direction. Every layout is a table
+from physical key position to character, so a conversion is exact, and a small scorer
+ranks the possible readings when the source layout is unknown.
 
-    >>> from shamy_tashih import fix, fix_layout
+Arabic gets one extra module for the mistakes that are not about the layout at all:
+keyboard-variant letters, invisible marks, tatweel, repeated letters and stray spaces.
+
+    >>> from shamy_tashih import convert, fix_layout, recover
+    >>> convert("ghbdtn", "us", "ru")
+    '\u043f\u0440\u0438\u0432\u0435\u0442'
+    >>> convert("thilm rw]d", "us", "ar")
+    '\u0641\u0627\u0647\u0645\u0629 \u0642\u0635\u062f\u064a'
+    >>> recover("ghbdtn", target="ru")
+    '\u043f\u0440\u0438\u0432\u0435\u0442'
     >>> fix_layout("thilm rw]d")
     '\u0641\u0627\u0647\u0645\u0629 \u0642\u0635\u062f\u064a'
-    >>> fix("\u0643\u062a\u0627\u0627\u0627\u0628")
-    '\u0643\u062a\u0627\u0628'
 """
 
 from __future__ import annotations
 
 from ._detect import has_arabic, is_arabizi
+from ._keyboard import (
+    Candidate,
+    compose_hangul,
+    convert,
+    coverage,
+    detect,
+    layout_label,
+    layout_names,
+    recover,
+    score,
+)
 from ._layout import fix_layout, looks_mislaid, to_arabic_keys, to_latin_keys
+from ._pinyin import looks_like_pinyin
 from ._spacing import fix_spacing, squeeze_repeats
 from ._variants import fix_variants
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
+    "convert",
+    "detect",
+    "recover",
+    "score",
+    "coverage",
+    "compose_hangul",
+    "layout_names",
+    "layout_label",
+    "looks_like_pinyin",
+    "Candidate",
     "fix",
     "fix_layout",
     "fix_spacing",
@@ -36,7 +65,7 @@ __all__ = [
 
 
 def fix(text: str, layout: bool = False, digits: bool = False) -> str:
-    """Repair the common typing mistakes in ``text``.
+    """Repair the common Arabic typing mistakes in ``text``.
 
     By default this folds keyboard-variant letters, removes invisible marks and tatweel,
     squeezes repeated letters and tidies spacing. It never changes the layout unless
@@ -45,7 +74,8 @@ def fix(text: str, layout: bool = False, digits: bool = False) -> str:
     only when :func:`looks_mislaid` recognises it.
 
     Franco-Arabic is returned unchanged, and so is any text with no Arabic in it and
-    nothing to repair.
+    nothing to repair. For other languages use :func:`convert`, :func:`detect` and
+    :func:`recover`.
     """
     if not isinstance(text, str):
         raise TypeError("fix() expects a str, got %s" % type(text).__name__)

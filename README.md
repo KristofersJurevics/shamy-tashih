@@ -1,112 +1,105 @@
 # shamy-tashih
 
-Repair the mistakes that come from *typing* Arabic, not from the language.
+Recover text that was typed on the wrong keyboard layout, and clean up Arabic typos.
 
-`shamy-tashih` (تصحيح, "correction") is a small pure-Python library for the four things
-that go wrong most often when Arabic is typed on a phone or a desktop keyboard:
+A user forgets to switch the keyboard, types a sentence, and gets `thilm rw]d` or `ghbdtn`
+instead of what they meant. This library turns it back: it knows where every key sits on
+each layout, so it can re-type the same keys in the layout that was meant, in either
+direction, between any two layouts it knows.
 
-1. **The wrong keyboard layout was active.** You meant `فاهمة قصدي` and got `thilm rw]d`.
-2. **A neighbouring layout produced lookalike letters.** A Persian or Urdu keyboard gives
-   `ک` and `ی` where Arabic uses `ك` and `ي`; the two look identical and do not match.
-3. **Keys got held down.** `كتااااب` instead of `كتاب`.
-4. **Spacing drifted.** `مرحبا , كيفك ؟` instead of `مرحبا، كيفك؟`.
+```python
+>>> from shamy_tashih import convert, detect, recover
+>>> convert("ghbdtn", "us", "ru")          # typed on a US layout, meant Russian
+'привет'
+>>> convert("привет", "ru", "us")          # and the other way round
+'ghbdtn'
+>>> convert("thilm rw]d", "us", "ar")
+'فاهمة قصدي'
+>>> recover("thilm rw]d")                  # no layout named: decide from the text
+'فاهمة قصدي'
+>>> detect("ghbdtn")[0]
+us -> ar (1.00): لالايفى
+```
 
-It is not a translator. It does not convert between languages, it does not rewrite
-diacritics, and it does not "correct" words into other words: deciding whether `انا` should
-be `أنا` needs a dictionary and a grammar, and a library that guesses silently corrupts
-text. It leaves Franco-Arabic (arabizi) exactly as written, because `3ayez a2ol 7aga` is
-correct Arabizi, not a mistake.
-
-Pure Python, no dependencies, Python 3.8 and newer.
+Pure Python, no dependencies, no network. Python 3.8 and up.
 
 ## Install
 
-```bash
+```
 pip install shamy-tashih
 ```
 
-## Quick start
+## What it does
 
-```python
->>> from shamy_tashih import fix, fix_layout, looks_mislaid
+Three functions, in the order you would reach for them.
 
->>> fix_layout("thilm rw]d")          # Arabic typed with the Latin layout active
-'فاهمة قصدي'
+`convert(text, from_layout, to_layout)` re-types `text` exactly: every character is looked
+up in the source layout to find the key that produced it, and that key is read in the
+target layout. Nothing is guessed, so it is safe on mixed text; characters the source
+layout cannot type are copied through.
 
->>> fix("كتااااب   ,  مرحبا")
-'كتاب, مرحبا'
+`detect(text, limit=5)` ranks the readings of a line when you do not know the source
+layout. Each candidate carries the pair of layouts, the converted text, a `score` for how
+much the result looks like text in the target layout, a `confidence` (how far ahead of the
+next distinct reading it is) and `needs_ime` for the pinyin case below. The reading where
+the text is already correct is one of the candidates, so "leave it alone" competes with the
+conversions instead of being assumed.
 
->>> fix("مرحبا بك في القاهرة")        # already clean, nothing changes
-'مرحبا بك في القاهرة'
+`recover(text, target="", source="")` picks one reading. With `target` it is an
+instruction: the keys are re-typed in that layout. Without it, it only fires when one
+reading clearly wins and returns the text unchanged otherwise, because a wrong guess is
+worse than no guess. Text that already reads well is never changed.
+
+Arabic also gets `fix()`, the cleanup that has nothing to do with the layout: keyboard
+variant letters (ي/ی, ك/ک), invisible marks, tatweel, repeated letters and stray spaces.
+`fix_layout()` is the Arabic-only shortcut, kept for compatibility with 0.1.0.
+
+## Layouts
+
+`us`, `es`, `fr` (AZERTY), `de` (QWERTZ), `tr`, `pl`, `ar`, `fa`, `he`, `ru`, `uk`, `el`,
+`th`, `hi` (Devanagari), `ko` (Dubeolsik). The tables come from the CLDR keyboard data for
+Windows, so they are the layouts a real Windows keyboard installs, not a hand-typed guess.
+Korean is the exception: the CLDR file keeps no jamo, so the Dubeolsik table is written by
+hand and the jamo are joined into syllables the way an input method does (`gksrmf` becomes
+`한글`).
+
+## What it does not do
+
+- **It does not translate.** It gives back the same keys in another layout. If the result
+  is not a sentence, the input was not mislaid text.
+- **Chinese is only half-solved, and that is honest.** A Chinese user who types with no
+  input method gets plain pinyin letters (`nihao`), and letters cannot be turned into
+  characters without a dictionary and a language model. `detect` recognises the case and
+  returns the pinyin flagged with `needs_ime=True`; `recover` leaves it alone. Everything
+  else here works on scripts, not on meaning.
+- **Ambiguity is reported, not hidden.** `ghbdtn` is valid input for several layouts and
+  each conversion produces well-formed text in its own script, so `recover` refuses to pick
+  one. Pass `target=` when you know what was meant, or read `detect` yourself.
+- **The score is a shape test, not a language model.** For the non-Latin layouts it is the
+  share of letters in the target's script; for Latin it adds a vowel check, because
+  `ghbdtn` is Latin letters but not a word. It cannot tell Arabic words from Arabic-shaped
+  noise.
+
+## Command line
+
+```
+shamy-tashih "thilm rw]d"                 # Arabic cleanup
+shamy-tashih --to ar "thilm rw]d"         # re-type the keys in Arabic
+shamy-tashih --to ru --from us "ghbdtn"   # ... and in Russian
+shamy-tashih --detect "ghbdtn"            # rank the readings
+shamy-tashih --layouts                    # list the layouts
+echo "thilm rw]d" | shamy-tashih --to ar
 ```
 
-The layout repair is also a command line tool:
+## Contributing
 
-```bash
-$ python -m shamy_tashih --layout "thilm rw]d"
-فاهمة قصدي
-$ echo "كتااااب" | shamy-tashih
-كتاب
+Good first issues are labelled in the tracker. Tests are plain pytest, no network:
+
 ```
-
-## What each function does
-
-| Function | What it repairs |
-| --- | --- |
-| `fix(text, layout=False, digits=False)` | Everything below, in one call, minus the layout unless you ask for it. Returns arabizi and plain English unchanged. |
-| `fix_layout(text, direction="to_arabic")` | Decodes text typed with the wrong layout. `"to_latin"` goes the other way, for Arabic letters that were meant to be Latin. |
-| `looks_mislaid(text)` | True when a Latin line looks like Arabic typed with the Latin layout active. |
-| `to_arabic_keys(text)` / `to_latin_keys(text)` | The two directions on their own, without the guessing. |
-| `fix_variants(text, digits=False)` | Folds `ک ی ھ ہ ے` to `ك ي ه`, removes tatweel and zero-width/bidi marks, optionally converts Arabic-Indic digits. |
-| `fix_spacing(text)` | Collapses runs of three or more identical letters, drops spaces before punctuation, squeezes runs of spaces, keeps line structure. |
-| `squeeze_repeats(text, keep=1)` | Only the repeated-letter part. |
-| `is_arabizi(text)` / `has_arabic(text)` | The two tests the rest of the library uses to decide what to leave alone. |
-
-## Why the layout repair is opt-in
-
-Decoding the wrong layout is a guess about intent, and the guess is only safe when the line
-carries evidence. `thilm rw]d` contains `]`, which is the Arabic `د` key and almost never
-appears in English prose, so `looks_mislaid()` recognises it. `hello there` contains only
-letters that are Arabic-layout keys too, so a decoder that always fired would turn real
-English into Arabic noise. `fix()` therefore leaves the layout alone unless you pass
-`layout=True`, and even then it only decodes lines `looks_mislaid()` recognises.
-
-The reverse direction (Arabic letters that were meant to be Latin) is never detected
-automatically; ask for it with `fix_layout(text, direction="to_latin")`.
-
-## Limits, stated plainly
-
-- **No dictionary.** Nothing here decides that a word is spelled wrongly. `انا` stays
-  `انا`; `أنا` stays `أنا`.
-- **Latin layout only.** The table maps the US QWERTY layout to the Arabic (101) layout.
-  French AZERTY and the Arabic (102) Mac layout are not mapped yet.
-- **Arabic-Indic digits are off by default.** `fix_variants(text, digits=True)` converts
-  them; `fix(text, digits=True)` passes the flag through.
-- **Text without Arabic is left alone** unless it looks mislaid and you asked for the
-  layout repair.
-
-## Development
-
-```bash
-git clone https://github.com/omarelshamy25x/shamy-tashih.git
-cd shamy-tashih
-python -m pytest -q
+pip install -e .[test]
+pytest
 ```
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the rules, including how to claim an issue.
-
-## بالعربي
-
-مكتبة صغيرة لتصحيح أخطاء الكتابة العربية، وليست مترجماً:
-
-- تصحيح النص المكتوب بلوحة مفاتيح خاطئة: `thilm rw]d` ← `فاهمة قصدي`
-- توحيد الحروف المكررة من لوحات أخرى: `ک` و`ی` ← `ك` و`ي`
-- حذف التطويل والعلامات غير المرئية
-- ضغط الحروف المكررة وتنظيف المسافات
-- لا تلمس الفرانكو-آرابيك ولا النص الإنجليزي، ولا تغيّر الهمزات لأن ذلك يغيّر المعنى
-
-بلا أي اعتماديات، وبايثون 3.8 فأحدث.
 
 ## License
 
-MIT, Copyright (c) 2026 Omar Elshamy.
+MIT.

@@ -24,8 +24,13 @@ ENV = dict(os.environ, PYTHONIOENCODING="utf-8")
 
 
 def _run(*args, **kwargs):
-    """Run the CLI with UTF-8 output whatever the platform's default encoding is."""
-    return subprocess.run(*args, env=ENV, **kwargs)
+    """Run the CLI as UTF-8 in both directions, whatever the platform's default is.
+
+    On Windows the console default is cp1252, which cannot carry Arabic, so the bytes on
+    both sides of the pipe have to be pinned explicitly.
+    """
+    kwargs.pop("text", None)
+    return subprocess.run(*args, env=ENV, encoding="utf-8", errors="replace", **kwargs)
 
 def test_docstrings_still_run():
     results = doctest.testmod(shamy_tashih, verbose=False)

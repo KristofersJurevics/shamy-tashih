@@ -257,6 +257,7 @@ def detect(text: str, limit: int = 5) -> list:
         ranked.sort(
             key=lambda candidate: (
                 -candidate.score,
+                not candidate.needs_ime,
                 candidate.from_layout != candidate.to_layout,
                 candidate.from_layout != "us",
             )

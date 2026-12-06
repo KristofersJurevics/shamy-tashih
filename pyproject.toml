@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shamy-tashih"
+version = "0.1.0"
+description = "Repair common Arabic typing mistakes: wrong keyboard layout, keyboard-variant letters, repeated letters and spacing. Pure Python. By Omar Elshamy."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Omar Elshamy" }]
+requires-python = ">=3.8"
+keywords = ["arabic", "typos", "typing", "keyboard-layout", "arabizi", "text-cleaning", "python"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Natural Language :: Arabic",
+    "Topic :: Text Processing :: Linguistic",
+]
+
+[project.urls]
+Homepage = "https://github.com/omarelshamy25x/shamy-tashih"
+Source = "https://github.com/omarelshamy25x/shamy-tashih"
+Issues = "https://github.com/omarelshamy25x/shamy-tashih/issues"
+
+[project.scripts]
+shamy-tashih = "shamy_tashih.__main__:main"
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[tool.setuptools]
+packages = ["shamy_tashih"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -6,6 +6,7 @@ import sys
 import pytest
 
 import shamy_tashih
+from shamy_tashih._layout import US_TO_ARABIC, US_TO_ARABIC_SHIFT
 from shamy_tashih import (
     fix,
     fix_layout,
@@ -59,6 +60,17 @@ def test_arabic_decodes_back_to_the_latin_keys():
 def test_layout_round_trip_both_directions():
     line = "thilm rw]d"
     assert to_latin_keys(to_arabic_keys(line)) == line
+
+
+@pytest.mark.parametrize("key,arabic", list(US_TO_ARABIC.items()) + list(US_TO_ARABIC_SHIFT.items()))
+def test_every_layout_key_round_trips(key, arabic):
+    assert to_arabic_keys(key) == arabic
+    assert not has_arabic(to_latin_keys(arabic))
+    # Lam-alef combinations (b, T, G and B) expand to two characters, not one key.
+    if len(arabic) == 1:
+        # Both quote keys produce ط; the reverse table intentionally chooses ".
+        expected = '"' if key == "'" else key
+        assert to_latin_keys(to_arabic_keys(key)) == expected
 
 
 def test_fix_layout_accepts_an_explicit_reverse_direction():
